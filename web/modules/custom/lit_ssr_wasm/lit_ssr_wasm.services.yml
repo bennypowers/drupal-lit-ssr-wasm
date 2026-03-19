@@ -1,0 +1,9 @@
+services:
+  lit_ssr_wasm.renderer:
+    class: Drupal\lit_ssr_wasm\Service\LitSsrRenderer
+
+  lit_ssr_wasm.response_subscriber:
+    class: Drupal\lit_ssr_wasm\EventSubscriber\SsrResponseSubscriber
+    arguments: ['@lit_ssr_wasm.renderer']
+    tags:
+      - { name: event_subscriber }
