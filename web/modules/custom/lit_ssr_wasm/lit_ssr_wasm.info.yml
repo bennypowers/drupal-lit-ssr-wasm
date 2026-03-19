@@ -1,5 +1,0 @@
-name: Lit SSR WASM
-description: Server-side rendering for Lit web components via a WASM-powered Go binary. No Node.js required.
-package: Custom
-type: module
-core_version_requirement: ^10 || ^11

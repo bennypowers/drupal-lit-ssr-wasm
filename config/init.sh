@@ -1,14 +1,14 @@
 #!/bin/sh
-# Bootstrap Drupal for the lit-ssr-wasm demo.
-# Patches settings, installs Drupal if needed, enables the module.
-# Runs before php-fpm starts. Idempotent.
-
+# Bootstrap Drupal for the Backlit demo.
+# Patches settings, installs Drupal, requires backlit via Composer,
+# creates demo content. Runs before php-fpm starts. Idempotent.
 
 SETTINGS="/var/www/html/web/sites/default/settings.php"
 EXTRA="/var/www/html/config/extra.settings.php"
 EXTRA_DEST="/var/www/html/web/sites/default/extra.settings.php"
 MARKER="extra.settings.php"
 DRUSH="/var/www/html/vendor/bin/drush"
+COMPOSER="/usr/local/bin/composer"
 
 # Wait for Drupal files to be copied (wodby does this on first boot)
 for i in $(seq 1 30); do
@@ -43,7 +43,7 @@ if ! $DRUSH status --field=bootstrap 2>/dev/null | grep -q "Successful"; then
   echo "init.sh: installing Drupal..."
   $DRUSH site:install standard \
     --db-url="mysql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}" \
-    --site-name="Lit SSR Demo" \
+    --site-name="Backlit Demo" \
     --account-name=admin \
     --account-pass=admin \
     --yes
@@ -52,22 +52,26 @@ if ! $DRUSH status --field=bootstrap 2>/dev/null | grep -q "Successful"; then
   $DRUSH config:set filter.format.full_html filters.filter_html status false --yes 2>/dev/null
   $DRUSH config:set filter.format.full_html filters.filter_htmlcorrector status false --yes 2>/dev/null
 
-  # Enable our module
-  $DRUSH en lit_ssr_wasm --yes
+  # Install Backlit via Composer
+  echo "init.sh: installing Backlit..."
+  cd /var/www/html
+  $COMPOSER require bennypowers/backlit --no-interaction 2>&1 || true
+
+  # Enable the module
+  $DRUSH en backlit --yes
 
   # Disable caching for dev
   $DRUSH state:set system.performance css.preprocess 0 --input-format=integer --yes
   $DRUSH state:set system.performance js.preprocess 0 --input-format=integer --yes
-  $DRUSH cr
 
   # Create demo content with web components
   $DRUSH php:eval '
     use Drupal\node\Entity\Node;
     $node = Node::create([
       "type" => "page",
-      "title" => "Web Component Demo",
+      "title" => "Backlit Demo",
       "body" => [
-        "value" => "<h2>Ambitious Site Builder Status</h2>\n\n<my-alert type=\"success\">Drush site:install complete. The drop is always moving.</my-alert>\n<my-alert type=\"info\">Lit SSR is handling your shadow DOM. No JavaScript was harmed in the rendering of this page.</my-alert>\n<my-alert type=\"error\">Warning: attempting to use inline templates without Twig will summon Dries.</my-alert>\n\n<x-card>\n  <h2 slot=\"header\">Module Status</h2>\n  <p>lit_ssr_wasm <x-badge state=\"success\">enabled</x-badge></p>\n  <p>node.js_sidecar <x-badge state=\"danger\">deprecated</x-badge></p>\n  <p>declarative_shadow_dom <x-badge state=\"info\">it just works</x-badge></p>\n</x-card>\n\n<x-card>\n  <h2 slot=\"header\">How This Page Was Rendered</h2>\n  <p>Every web component on this page was server-rendered by a WASM module running inside a Go binary. Drupal piped the HTML through stdin, got Declarative Shadow DOM back on stdout. No Node.js container. No HTTP sidecar. Just vibes and NUL bytes.</p>\n  <p><em>Disable JavaScript in your browser. The components still render. That is the way of the Lit.</em></p>\n</x-card>",
+        "value" => "<h2>Ambitious Site Builder Status</h2>\n\n<my-alert type=\"success\">Drush site:install complete. The drop is always moving.</my-alert>\n<my-alert type=\"info\">Backlit is handling your shadow DOM. No JavaScript was harmed in the rendering of this page.</my-alert>\n<my-alert type=\"error\">Warning: attempting to use inline templates without Twig will summon Dries.</my-alert>\n\n<x-card>\n  <h2 slot=\"header\">Module Status</h2>\n  <p>backlit <x-badge state=\"success\">enabled</x-badge></p>\n  <p>node.js_sidecar <x-badge state=\"danger\">deprecated</x-badge></p>\n  <p>declarative_shadow_dom <x-badge state=\"info\">it just works</x-badge></p>\n</x-card>\n\n<x-card>\n  <h2 slot=\"header\">How This Page Was Rendered</h2>\n  <p>Every web component on this page was server-rendered by a WASM module running inside a Go binary. Drupal piped the HTML through stdin, got Declarative Shadow DOM back on stdout. No Node.js container. No HTTP sidecar. Just vibes and NUL bytes.</p>\n  <p><em>Disable JavaScript in your browser. The components still render. That is the way of the Lit.</em></p>\n</x-card>",
         "format" => "full_html",
       ],
       "status" => 1,

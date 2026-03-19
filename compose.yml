@@ -12,7 +12,6 @@ services:
       PHP_FPM_CLEAR_ENV: "no"
       PROJECT_BASE_URL: $PROJECT_BASE_URL
     volumes:
-      - ./web/modules/custom:/var/www/html/web/modules/custom:Z
       - ./config:/var/www/html/config:Z,ro
       - php_data:/var/www/html
 
@@ -29,8 +28,6 @@ services:
     ports:
       - "${PROJECT_PORT}:80"
     volumes:
-      - ./web/modules/custom:/var/www/html/web/modules/custom:Z
-      - ./config:/var/www/html/config:Z,ro
       - php_data:/var/www/html
 
   mariadb:
