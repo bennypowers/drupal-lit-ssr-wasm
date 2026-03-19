@@ -1,7 +1,8 @@
 #!/bin/sh
 # Bootstrap Drupal for the Backlit demo.
 # Patches settings, installs Drupal, requires backlit via Composer,
-# creates demo content. Runs before php-fpm starts. Idempotent.
+# downloads the binary, configures components, creates demo content.
+# Runs before php-fpm starts. Idempotent.
 
 SETTINGS="/var/www/html/web/sites/default/settings.php"
 EXTRA="/var/www/html/config/extra.settings.php"
@@ -9,6 +10,8 @@ EXTRA_DEST="/var/www/html/web/sites/default/extra.settings.php"
 MARKER="extra.settings.php"
 DRUSH="/var/www/html/vendor/bin/drush"
 COMPOSER="/usr/local/bin/composer"
+COMPONENTS_SRC="/var/www/html/config/components"
+COMPONENTS_DEST="/var/www/html/web/modules/custom/backlit_demo_components/js"
 
 # Wait for Drupal files to be copied (wodby does this on first boot)
 for i in $(seq 1 30); do
@@ -48,7 +51,7 @@ if ! $DRUSH status --field=bootstrap 2>/dev/null | grep -q "Successful"; then
     --account-pass=admin \
     --yes
 
-  # Allow raw HTML in Full HTML format (disable tag limiting)
+  # Allow raw HTML in Full HTML format
   $DRUSH config:set filter.format.full_html filters.filter_html status false --yes 2>/dev/null
   $DRUSH config:set filter.format.full_html filters.filter_htmlcorrector status false --yes 2>/dev/null
 
@@ -57,6 +60,23 @@ if ! $DRUSH status --field=bootstrap 2>/dev/null | grep -q "Successful"; then
   cd /var/www/html
   $COMPOSER require bennypowers/backlit --no-interaction 2>&1 || true
 
+  # Download the runtime binary manually (composer post-install may not have curl)
+  echo "init.sh: downloading runtime binary..."
+  BACKLIT_DIR="/var/www/html/vendor/bennypowers/backlit"
+  cd "$BACKLIT_DIR" && sh scripts/download-binary.sh v0.0.2 2>&1 || true
+  cd /var/www/html
+
+  # Copy demo component JS files where Backlit can find them
+  echo "init.sh: setting up demo components..."
+  mkdir -p "$COMPONENTS_DEST"
+  cp "$COMPONENTS_SRC"/*.js "$COMPONENTS_DEST/"
+
+  # Configure Backlit to use our components directory
+  cat >> "$EXTRA_DEST" << 'PHPSETTINGS'
+
+$settings['backlit']['components_dir'] = '/var/www/html/web/modules/custom/backlit_demo_components/js';
+PHPSETTINGS
+
   # Enable the module
   $DRUSH en backlit --yes
 
@@ -64,7 +84,7 @@ if ! $DRUSH status --field=bootstrap 2>/dev/null | grep -q "Successful"; then
   $DRUSH state:set system.performance css.preprocess 0 --input-format=integer --yes
   $DRUSH state:set system.performance js.preprocess 0 --input-format=integer --yes
 
-  # Create demo content with web components
+  # Create demo content
   $DRUSH php:eval '
     use Drupal\node\Entity\Node;
     $node = Node::create([
