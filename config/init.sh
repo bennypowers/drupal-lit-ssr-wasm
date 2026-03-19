@@ -60,9 +60,9 @@ if ! $DRUSH status --field=bootstrap 2>/dev/null | grep -q "Successful"; then
   cd /var/www/html
   $COMPOSER require bennypowers/backlit --no-interaction 2>&1 || true
 
-  # Download the runtime binary manually (composer post-install may not have curl)
+  # Download the runtime binary
   echo "init.sh: downloading runtime binary..."
-  BACKLIT_DIR="/var/www/html/vendor/bennypowers/backlit"
+  BACKLIT_DIR="/var/www/html/web/modules/contrib/backlit"
   cd "$BACKLIT_DIR" && sh scripts/download-binary.sh v0.0.2 2>&1 || true
   cd /var/www/html
 
