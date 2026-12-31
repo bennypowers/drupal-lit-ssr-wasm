@@ -67,14 +67,16 @@ if ! $DRUSH status --field=bootstrap 2>/dev/null | grep -q "Successful"; then
   cd /var/www/html
 
   # Copy demo component JS files where Backlit can find them
-  echo "init.sh: setting up demo components..."
+  echo "init.sh: setting up demo components (pre-bundled)..."
   mkdir -p "$COMPONENTS_DEST"
-  cp "$COMPONENTS_SRC"/*.js "$COMPONENTS_DEST/"
+  cp "$SCRIPT_DIR"/dist/backlit-demo-components.js "$COMPONENTS_DEST/"
 
-  # Configure Backlit to use our components directory
+  # Configure Backlit to use the pre-built bundle: the container has no
+  # Node.js, so components_dir mode (esbuild at startup) cannot resolve
+  # npm dependencies there.
   cat >> "$EXTRA_DEST" << 'PHPSETTINGS'
 
-$settings['backlit']['components_dir'] = '/var/www/html/web/modules/custom/backlit_demo_components/js';
+$settings['backlit']['bundle'] = '/var/www/html/web/modules/custom/backlit_demo_components/backlit-demo-components.js';
 PHPSETTINGS
 
   # Enable the module
