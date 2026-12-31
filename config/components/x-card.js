@@ -1,3 +1,5 @@
+import { LitElement, html, css } from 'lit';
+
 class XCard extends LitElement {
     static properties = { heading: { type: String } };
     static styles = css`

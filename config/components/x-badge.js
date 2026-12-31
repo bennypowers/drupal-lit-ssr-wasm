@@ -1,3 +1,5 @@
+import { LitElement, html, css } from 'lit';
+
 class XBadge extends LitElement {
     static properties = { state: { type: String, reflect: true } };
     static styles = css`

@@ -1,3 +1,5 @@
+import { LitElement, html, css } from 'lit';
+
 class MyAlert extends LitElement {
     static properties = {
         type: { type: String, reflect: true }

@@ -51,6 +51,13 @@ if ! $DRUSH status --field=bootstrap 2>/dev/null | grep -q "Successful"; then
     --account-pass=admin \
     --yes
 
+  # The image's entrypoint can leave typed-config discovery caches stale
+  # after site:install, which makes config-entity saves fail silently
+  # (node types and their displays end up missing). Rebuild caches, then
+  # repair-import the standard profile's node configuration if absent.
+  $DRUSH cr
+  php /var/www/html/config/repair-standard-config.php 2>&1 | grep "^repair" || true
+
   # Allow raw HTML in Full HTML format
   $DRUSH config:set filter.format.full_html filters.filter_html status false --yes 2>/dev/null
   $DRUSH config:set filter.format.full_html filters.filter_htmlcorrector status false --yes 2>/dev/null
@@ -63,18 +70,22 @@ if ! $DRUSH status --field=bootstrap 2>/dev/null | grep -q "Successful"; then
   # Download the runtime binary
   echo "init.sh: downloading runtime binary..."
   BACKLIT_DIR="/var/www/html/web/modules/contrib/backlit"
-  cd "$BACKLIT_DIR" && sh scripts/download-binary.sh v0.0.2 2>&1 || true
+  # No version argument: use the script's default, which tracks the
+  # latest lit-ssr release (v0.6.0 as of this change).
+  cd "$BACKLIT_DIR" && sh scripts/download-binary.sh 2>&1 || true
   cd /var/www/html
 
   # Copy demo component JS files where Backlit can find them
-  echo "init.sh: setting up demo components..."
+  echo "init.sh: setting up demo components (pre-bundled)..."
   mkdir -p "$COMPONENTS_DEST"
-  cp "$COMPONENTS_SRC"/*.js "$COMPONENTS_DEST/"
+  cp "$COMPONENTS_SRC"/../dist/backlit-demo-components.js "$COMPONENTS_DEST/"
 
-  # Configure Backlit to use our components directory
+  # Configure Backlit to use the pre-built bundle: the container has no
+  # Node.js, so components_dir mode (esbuild at startup) cannot resolve
+  # npm dependencies there.
   cat >> "$EXTRA_DEST" << 'PHPSETTINGS'
 
-$settings['backlit']['components_dir'] = '/var/www/html/web/modules/custom/backlit_demo_components/js';
+$settings['backlit']['bundle'] = '/var/www/html/web/modules/custom/backlit_demo_components/backlit-demo-components.js';
 PHPSETTINGS
 
   # Enable the module
